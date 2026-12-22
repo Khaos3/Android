@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="hud_align">#FF3AA7FF</color>
+    <color name="hud_scan">#FFFF9A2E</color>
+    <color name="hud_success">#FF3EE0C2</color>
+    <color name="hud_banner_start">#FF1A3F72</color>
+    <color name="hud_banner_end">#FF0C1628</color>
+    <color name="hud_banner_icon">#FF102033</color>
+    <color name="hud_subtitle">#FFB7C9DE</color>
+    <color name="hud_action_fill">#FF15243C</color>
+    <color name="menu_screen_top">#FF0C3D86</color>
+    <color name="menu_screen_bottom">#FF071433</color>
+    <color name="menu_card">#CC12356E</color>
+    <color name="menu_stroke">#FF3EC6FF</color>
+    <color name="menu_stroke_purple">#FFB06CFF</color>
+    <color name="menu_stroke_warm">#FFFFA04A</color>
+    <color name="menu_divider">#33D6ECFF</color>
+    <color name="menu_icon">#FF7ED0FF</color>
+    <color name="user_row">#FF16386F</color>
+    <color name="user_row_active_start">#FF2B6BC8</color>
+    <color name="user_row_active_end">#FF1A4C98</color>
+    <color name="user_header_start">#FF1A4E9A</color>
+    <color name="user_header_end">#FF5A3E9A</color>
+</resources>

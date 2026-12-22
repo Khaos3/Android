@@ -1,0 +1,229 @@
+package com.example.detect_demo.data.repository
+
+import android.graphics.SurfaceTexture
+import com.cyanovai.libpva.model.PvaStatus
+import com.example.detect_demo.data.model.CameraOrientation
+import com.example.detect_demo.data.model.CameraSession
+import com.example.detect_demo.data.model.CameraUpdate
+import com.example.detect_demo.data.model.FacePreview
+import com.example.detect_demo.data.model.LiveVerdict
+import com.example.detect_demo.data.model.RecognizePreview
+import com.example.detect_demo.data.model.YuvFrame
+import com.example.detect_demo.data.source.FaceSdkDataSource
+import com.example.detect_demo.data.source.PalmGrayConverter
+import com.example.detect_demo.data.source.PalmSdkDataSource
+import com.example.detect_demo.data.source.YuvScaler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.launch
+
+class RecognizeRepository(
+    private val camera: CameraRepository,
+    private val faceSdk: FaceSdkDataSource,
+    private val palmSdk: PalmSdkDataSource,
+    private val people: PersonRepository,
+) {
+    fun observe(preview: SurfaceTexture, displayRotation: StateFlow<Int>): Flow<RecognizePreview> = channelFlow {
+        val slot = DetectSlot()
+        val rgbFrames = Channel<YuvFrame>(Channel.CONFLATED)
+        val irFrames = Channel<YuvFrame>(Channel.CONFLATED)
+        val upstream = launch {
+            try {
+                camera.observe(preview).collect { update ->
+                    when (update) {
+                        is CameraUpdate.SessionChanged -> {
+                            slot.session = update.session
+                            if (update.session.rgbOpened && slot.sdkCode == null) {
+                                slot.sdkCode = faceSdk.open()
+                                if (slot.sdkCode == 0) faceSdk.setEnrolled(people.roster())
+                            }
+                            send(slot.snapshot(FacePreview(session = slot.session, sdkCode = slot.sdkCode)))
+                        }
+                        is CameraUpdate.RgbFrame -> rgbFrames.trySend(update.frame)
+                        is CameraUpdate.IrFrame -> {
+                            slot.irFrame = update.frame
+                            irFrames.trySend(update.frame)
+                        }
+                    }
+                }
+            } finally {
+                rgbFrames.close()
+                irFrames.close()
+            }
+        }
+        val palmJob = launch(Dispatchers.IO) {
+            slot.palmReady = palmSdk.ensureReady().ready
+            for (frame in irFrames) {
+                if (!slot.palmReady || !slot.session.irOpened) continue
+                val now = System.currentTimeMillis()
+                if (now < slot.palmHoldUntil) continue
+                if (slot.palmMatched) {
+                    slot.palmMatched = false
+                    slot.palmName = null
+                    slot.palmNumber = null
+                    send(slot.snapshot(slot.facePreview))
+                }
+                val gray = PalmGrayConverter.fromYuv(frame) ?: continue
+                val session = slot.session
+                val oriented = PalmGrayConverter.orient(
+                    image = gray,
+                    degrees = CameraOrientation.degrees(
+                        displayRotation.value,
+                        session.irSensorOrientation,
+                        session.irLensFacing,
+                    ),
+                    mirror = CameraOrientation.mirror(session.irLensFacing),
+                )
+                val result = palmSdk.identify(oriented) ?: continue
+                adjustExposure(result.status, result.message)
+                val visible = palmVisible(result.status, result.message, result.matched)
+                val registered = palmSdk.palmCount() > 0
+                slot.palmVisible = visible
+                slot.palmMessage = when {
+                    !visible -> ""
+                    !registered -> "请先注册掌静脉"
+                    else -> result.message
+                }
+                if (visible && registered && result.matched && result.userId != null) {
+                    val number = result.userId.toString()
+                    val person = people.find(number)
+                    slot.palmMatched = true
+                    slot.palmName = person?.name
+                    slot.palmNumber = number
+                    slot.palmHoldUntil = now + PALM_HOLD_MS
+                } else if (!visible) {
+                    slot.palmMatched = false
+                    slot.palmName = null
+                    slot.palmNumber = null
+                }
+                send(slot.snapshot(slot.facePreview))
+            }
+        }
+        try {
+            for (frame in rgbFrames) {
+                val code = slot.sdkCode
+                if (code != 0) continue
+                val session = slot.session
+                val face = faceSdk.detect(
+                    frame = frame,
+                    rotate = CameraOrientation.degrees(
+                        displayRotation.value,
+                        session.sensorOrientation,
+                        session.lensFacing,
+                    ),
+                    mirror = CameraOrientation.mirror(session.lensFacing),
+                    color = true,
+                )
+                val irFrame = slot.irFrame
+                val faceIr = irFrame?.let { YuvScaler.scale(it, frame.width, frame.height) }
+                if (faceIr == null) {
+                    faceSdk.clearIr()
+                } else {
+                    faceSdk.detect(
+                        frame = faceIr,
+                        rotate = CameraOrientation.degrees(
+                            displayRotation.value,
+                            session.irSensorOrientation,
+                            session.irLensFacing,
+                        ),
+                        mirror = CameraOrientation.mirror(session.irLensFacing),
+                        color = false,
+                    )
+                }
+                val live = faceSdk.live()
+                val feature = if (live.verdict == LiveVerdict.LIVE) faceSdk.feature() else null
+                val match = if (feature == null) null else faceSdk.match(feature)
+                val facePreview = FacePreview(
+                    session = slot.session,
+                    sdkCode = code,
+                    face = face,
+                    frameChecked = true,
+                    live = live,
+                    feature = feature,
+                    match = match,
+                )
+                slot.facePreview = facePreview
+                send(slot.snapshot(facePreview))
+            }
+        } finally {
+            palmJob.cancel()
+            upstream.cancel()
+        }
+    }.onCompletion {
+        faceSdk.close()
+        palmSdk.stopEnrollment()
+    }.flowOn(Dispatchers.Default)
+
+    private class DetectSlot {
+        @Volatile
+        var session = CameraSession()
+
+        @Volatile
+        var sdkCode: Int? = null
+
+        @Volatile
+        var irFrame: YuvFrame? = null
+
+        @Volatile
+        var palmReady = false
+
+        @Volatile
+        var palmVisible = false
+
+        @Volatile
+        var palmMessage = ""
+
+        @Volatile
+        var palmMatched = false
+
+        @Volatile
+        var palmName: String? = null
+
+        @Volatile
+        var palmNumber: String? = null
+
+        @Volatile
+        var palmHoldUntil = 0L
+
+        @Volatile
+        var facePreview = FacePreview()
+
+        fun snapshot(face: FacePreview): RecognizePreview {
+            return RecognizePreview(
+                face = face,
+                palmVisible = palmVisible,
+                palmMessage = palmMessage,
+                palmMatched = palmMatched,
+                palmName = palmName,
+                palmNumber = palmNumber,
+            )
+        }
+    }
+
+    private fun adjustExposure(status: Int, message: String) {
+        when (status) {
+            PvaStatus.STATUS_TOO_BRIGHT -> camera.adjustExposure(brighter = false)
+            PvaStatus.STATUS_TOO_DARK -> camera.adjustExposure(brighter = true)
+            PvaStatus.STATUS_INVALID -> camera.restoreExposure()
+            else -> if (message == NO_PALM_HINT) camera.restoreExposure()
+        }
+    }
+
+    private fun palmVisible(status: Int, message: String, matched: Boolean): Boolean {
+        if (matched) return true
+        if (message == NO_PALM_HINT) return false
+        return status == PvaStatus.STATUS_OK ||
+            status in PvaStatus.STATUS_TOO_LEFT..PvaStatus.STATUS_TOO_DARK ||
+            status in PvaStatus.STATUS_TOO_RANGE..PvaStatus.STATUS_IMG_NOT_SAME
+    }
+
+    private companion object {
+        const val PALM_HOLD_MS = 2_000L
+        const val NO_PALM_HINT = "请将一只手掌放在画面中央"
+    }
+}

@@ -1,0 +1,52 @@
+---
+description: detect_demo 使用 Kotlin、XML 与 MVVM，数据层冷流，ViewModel 热流
+alwaysApply: true
+---
+
+# detect_demo 架构
+
+Kotlin、XML、ViewBinding、MVVM。单模块 `:app`，包名 `com.example.detect_demo`。不用 Compose、Hilt、LiveData、GlobalScope。依赖用构造函数传入，ViewModel 用 `ViewModelProvider.Factory` 创建。
+
+## 分层
+
+依赖只从上往下：`ui` → `domain` → `data`。Activity 只把点击和输入交给 ViewModel，不访问数据源，不写业务判断。简单读写由 ViewModel 直接调仓库。有校验、组合数据源或可单测的规则时再加 UseCase，只做一件事，入口是 `operator fun invoke`。
+
+包：`ui`、`domain`、`data/repository`、`data/source`、`data/model`。包名全小写，多词直接拼接。
+
+## UI 分包
+
+`ui` 按类型分子包，不按页面拆。新文件必须放进对应子包，禁止再堆回 `ui` 根目录。
+
+- `ui.activity`：`XxxActivity`。Manifest 写 `.ui.activity.XxxActivity`，布局 `tools:context` 同步。
+- `ui.viewmodel`：`XxxViewModel`、`XxxViewModelFactory`。只给 ViewModel 用的界面流程类也放这里，例如 `RecognitionFlow`。
+- `ui.state`：`XxxUiState`、`XxxEvent`，以及界面状态类型，例如 `RecognitionPhase`、`FaceRect`。
+- `ui.widget`：自定义 View、Adapter。布局里的自定义 View 写全类名，例如 `com.example.detect_demo.ui.widget.PreviewTextureView`。
+- `ui.utils`：界面工具，例如坐标换算、人脸框映射、人脸框平滑。不放 Activity、ViewModel、状态类。
+
+跨子包引用必须写 `import`。同一子包内不互相 import。
+
+## 冷流与热流
+
+- 数据源、Repository、UseCase 只返回冷 `Flow` 或 `suspend`。一次请求用 `suspend`，持续观察用 `Flow`。IO 放在数据源末尾 `flowOn(Dispatchers.IO)`。
+- 只有 ViewModel 对界面暴露热流。一屏一个 `StateFlow<XxxUiState>`，可变引用保持 `private`，用 `update { copy(...) }` 修改。
+- 冷流转热流用 `stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)`。新请求要取消上一次时用 `flatMapLatest`。
+- 界面用 `lifecycleScope` + `repeatOnLifecycle(STARTED)` 收集。不要在 `lifecycleScope.launch` 里裸 `collect`。
+- 跳转和 Toast 用 `SharedFlow`：`replay = 0`，`extraBufferCapacity = 1`，`DROP_OLDEST`，对外 `asSharedFlow()`。失败原因、检测结论放进 `UiState`。
+
+```kotlin
+data class XxxUiState(
+    val isLoading: Boolean = false,
+    val data: Xxx? = null,
+    val errorMessage: String? = null,
+)
+```
+
+异常在数据层或 ViewModel 转成文案，不抛到 Activity。
+
+## 命名
+
+`XxxActivity`、`XxxViewModel`、`XxxUiState`、`XxxEvent`、`XxxRepository` / `XxxRepositoryImpl`、`XxxLocalDataSource`、`XxxRemoteDataSource`。布局 `activity_xxx.xml`，新页面用 ViewBinding。
+
+## 禁止
+
+仓库或 UseCase 里 `stateIn` / `shareIn`。把 `MutableStateFlow` 或 `MutableSharedFlow` 暴露到 ViewModel 外。同一屏多份并列 `StateFlow`。界面层 `flowOn` 或 `withContext` 做 IO。
