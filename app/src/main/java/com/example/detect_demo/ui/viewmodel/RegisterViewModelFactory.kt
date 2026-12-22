@@ -28,6 +28,8 @@ class RegisterViewModelFactory(
                 palmRegister = palmRegister,
                 palmSdk = app.palmSdk,
                 fingerprints = app.fingerprints,
+                wiegand = app.wiegand,
+                people = app.people,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")

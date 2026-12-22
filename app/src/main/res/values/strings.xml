@@ -30,6 +30,11 @@
     <string name="register_fingerprint_enroll">指纹录入</string>
     <string name="register_fingerprint_hint">请按压指纹传感器</string>
     <string name="register_fingerprint_captured">已采集，确认后保存</string>
+    <string name="register_card_enroll">刷卡</string>
+    <string name="register_card_hint">请刷卡</string>
+    <string name="register_card_captured">已刷卡，确认后保存</string>
+    <string name="register_card_taken">此卡已登记</string>
+    <string name="register_card_unavailable">读卡器未就绪</string>
     <string name="people_title">人员管理</string>
     <string name="people_add">添加</string>
     <string name="people_delete">删除</string>

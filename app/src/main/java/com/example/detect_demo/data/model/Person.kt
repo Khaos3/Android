@@ -18,6 +18,7 @@ data class Person(
     val feature: ByteArray,
     val palmEnrolled: Boolean = false,
     val fingerprintIndex: Int = 0,
+    val cardNumber: String = "",
 )
 
 enum class PhotoQualityIssue {

@@ -22,7 +22,7 @@ class MainViewModelFactory(
                 people = app.people,
             )
             @Suppress("UNCHECKED_CAST")
-            return MainViewModel(repository, app.fingerprints, app.palmSdk) as T
+            return MainViewModel(repository, app.fingerprints, app.wiegand, app.palmSdk) as T
         }
         throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
     }

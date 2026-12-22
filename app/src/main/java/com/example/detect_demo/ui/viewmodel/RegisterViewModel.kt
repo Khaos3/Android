@@ -8,6 +8,8 @@ import com.example.detect_demo.data.model.CameraError
 import com.example.detect_demo.data.model.PalmRegisterPreview
 import com.example.detect_demo.data.repository.FingerprintRepository
 import com.example.detect_demo.data.repository.PalmRegisterRepository
+import com.example.detect_demo.data.repository.PersonRepository
+import com.example.detect_demo.data.repository.WiegandRepository
 import com.example.detect_demo.data.source.PalmSdkDataSource
 import com.example.detect_demo.data.source.RegisterPhotoStore
 import com.example.detect_demo.domain.CheckRegisterPhotoUseCase
@@ -44,6 +46,8 @@ class RegisterViewModel(
     private val palmRegister: PalmRegisterRepository,
     private val palmSdk: PalmSdkDataSource,
     private val fingerprints: FingerprintRepository,
+    private val wiegand: WiegandRepository,
+    private val people: PersonRepository,
 ) : ViewModel() {
     private val form = MutableStateFlow(RegisterUiState())
     private val permissionGranted = MutableStateFlow<Boolean?>(null)
@@ -60,6 +64,7 @@ class RegisterViewModel(
     private var ignorePreviewSuccess = false
     private var enrollRequested = false
     private var fingerprintJob: Job? = null
+    private var cardJob: Job? = null
 
     private val previewState: StateFlow<PalmRegisterPreview?> = combine(
         permissionGranted,
@@ -100,6 +105,36 @@ class RegisterViewModel(
                 maybeStartEnrollment(preview)
             }
         }
+    }
+
+    fun onScreenStarted() {
+        if (cardJob?.isActive == true) return
+        cardJob = viewModelScope.launch {
+            wiegand.observe()
+                .catch { error ->
+                    form.update { it.copy(cardError = error.message ?: "读卡失败") }
+                }
+                .collect { card ->
+                    if (form.value.isSaving) return@collect
+                    val taken = people.findByCard(card.decimal)
+                    if (taken != null) {
+                        form.update { it.copy(cardError = "此卡已登记") }
+                        return@collect
+                    }
+                    form.update {
+                        it.copy(
+                            cardCaptured = true,
+                            cardNumber = card.decimal,
+                            cardError = null,
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onScreenStopped() {
+        cardJob?.cancel()
+        cardJob = null
     }
 
     fun onCameraPermissionResult(granted: Boolean) {
@@ -319,7 +354,8 @@ class RegisterViewModel(
         viewModelScope.launch {
             form.update { it.copy(isSaving = true, errorMessage = null, palmError = null) }
             val fingerIndex = if (form.value.fingerprintCaptured) form.value.fingerprintIndex else 0
-            val failure = registerPerson(name, number, photoPath, palmCaptured, fingerIndex)
+            val cardNumber = if (form.value.cardCaptured) form.value.cardNumber else ""
+            val failure = registerPerson(name, number, photoPath, palmCaptured, fingerIndex, cardNumber)
             if (failure == null) {
                 eventsFlow.tryEmit(RegisterEvent.Saved)
             } else {

@@ -91,6 +91,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.onScreenStarted()
+    }
+
+    override fun onPause() {
+        viewModel.onScreenStopped()
+        super.onPause()
+    }
+
     private fun onEvent(event: MainEvent) {
         when (event) {
             MainEvent.OpenMenu -> startActivity(Intent(this, AdminMenuActivity::class.java))

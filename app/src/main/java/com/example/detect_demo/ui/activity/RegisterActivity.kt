@@ -80,6 +80,8 @@ class RegisterActivity : AppCompatActivity() {
         binding.palmGuideFrame.clipToOutline = true
         binding.fingerprintGuideFrame.outlineProvider = ViewOutlineProvider.BACKGROUND
         binding.fingerprintGuideFrame.clipToOutline = true
+        binding.cardGuideFrame.outlineProvider = ViewOutlineProvider.BACKGROUND
+        binding.cardGuideFrame.clipToOutline = true
         viewModel = ViewModelProvider(
             this,
             RegisterViewModelFactory(application as DetectApplication),
@@ -130,6 +132,16 @@ class RegisterActivity : AppCompatActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             viewModel.onCameraPermissionResult(true)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onScreenStarted()
+    }
+
+    override fun onPause() {
+        viewModel.onScreenStopped()
+        super.onPause()
     }
 
     private fun openPalmEnroll() {
@@ -186,6 +198,29 @@ class RegisterActivity : AppCompatActivity() {
             state.fingerprintCaptured -> getString(R.string.register_fingerprint_captured)
             !state.fingerprintMessage.isNullOrBlank() -> state.fingerprintMessage
             else -> getString(R.string.register_fingerprint_hint)
+        }
+        binding.cardMessage.text = when {
+            !state.cardError.isNullOrBlank() -> state.cardError
+            state.cardCaptured -> getString(R.string.register_card_captured)
+            else -> getString(R.string.register_card_hint)
+        }
+        binding.cardMessage.setTextColor(
+            ContextCompat.getColor(
+                this,
+                when {
+                    !state.cardError.isNullOrBlank() -> R.color.hud_scan
+                    state.cardCaptured -> R.color.hud_success
+                    else -> R.color.hud_subtitle
+                },
+            ),
+        )
+        if (state.cardCaptured && state.cardNumber.isNotBlank()) {
+            binding.cardGuide.visibility = View.GONE
+            binding.cardNumber.visibility = View.VISIBLE
+            binding.cardNumber.text = state.cardNumber
+        } else {
+            binding.cardGuide.visibility = View.VISIBLE
+            binding.cardNumber.visibility = View.GONE
         }
         binding.message.text = state.errorMessage.orEmpty()
         syncEnrollFragments(state.palmEnrollOpen, state.fingerprintEnrollOpen, state.palmAuthOpen)

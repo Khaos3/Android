@@ -34,6 +34,14 @@ class PersonRepositoryImpl(
         }
     }
 
+    override suspend fun findByCard(cardNumber: String): Person? = withContext(Dispatchers.IO) {
+        if (cardNumber.isBlank()) return@withContext null
+        synchronized(lock) {
+            ensureLoaded()
+            people.firstOrNull { it.cardNumber == cardNumber }
+        }
+    }
+
     override suspend fun insert(person: Person) = withContext(Dispatchers.IO) {
         local.insert(person)
         synchronized(lock) {

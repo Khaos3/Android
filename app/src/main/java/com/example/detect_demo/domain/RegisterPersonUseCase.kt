@@ -28,9 +28,11 @@ class RegisterPersonUseCase(
         photoPath: String,
         savePalm: Boolean,
         fingerprintIndex: Int,
+        cardNumber: String,
     ): RegisterFailure? {
         val personName = name.trim()
         val personNumber = number.trim()
+        val personCard = cardNumber.trim()
         if (personName.isEmpty()) return RegisterFailure("请输入名字")
         if (personNumber.isEmpty()) return RegisterFailure("请输入编号")
         if (photoPath.isEmpty()) return RegisterFailure("请先拍摄照片")
@@ -39,8 +41,11 @@ class RegisterPersonUseCase(
             return RegisterFailure("编号须为正整数", palm = true)
         }
         if (people.exists(personNumber)) return RegisterFailure("编号已存在")
+        if (personCard.isNotEmpty() && people.findByCard(personCard) != null) {
+            return RegisterFailure("此卡已登记")
+        }
         return withContext(Dispatchers.Default) {
-            save(personName, personNumber, photoPath, savePalm, palmUserId, fingerprintIndex)
+            save(personName, personNumber, photoPath, savePalm, palmUserId, fingerprintIndex, personCard)
         }
     }
 
@@ -51,6 +56,7 @@ class RegisterPersonUseCase(
         savePalm: Boolean,
         palmUserId: Long?,
         fingerprintIndex: Int,
+        cardNumber: String,
     ): RegisterFailure? {
         val code = sdk.open()
         if (code != 0) {
@@ -80,6 +86,7 @@ class RegisterPersonUseCase(
                         feature = feature,
                         palmEnrolled = savePalm,
                         fingerprintIndex = fingerprintIndex.coerceAtLeast(0),
+                        cardNumber = cardNumber,
                     ),
                 )
                 sdk.setEnrolled(people.roster())

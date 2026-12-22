@@ -33,6 +33,7 @@ class PersonLocalDataSource(
             put("feature", person.feature)
             put("palm_enrolled", if (person.palmEnrolled) 1 else 0)
             put("fingerprint_index", person.fingerprintIndex)
+            put("card_number", person.cardNumber)
         }
         helper.writableDatabase.insertOrThrow(TABLE, null, values)
     }
@@ -45,7 +46,7 @@ class PersonLocalDataSource(
         val people = ArrayList<Person>()
         helper.readableDatabase.query(
             TABLE,
-            arrayOf("name", "number", "photo_path", "feature", "palm_enrolled", "fingerprint_index"),
+            arrayOf("name", "number", "photo_path", "feature", "palm_enrolled", "fingerprint_index", "card_number"),
             null,
             null,
             null,
@@ -58,6 +59,7 @@ class PersonLocalDataSource(
             val feature = cursor.getColumnIndexOrThrow("feature")
             val palm = cursor.getColumnIndexOrThrow("palm_enrolled")
             val fingerprint = cursor.getColumnIndexOrThrow("fingerprint_index")
+            val card = cursor.getColumnIndexOrThrow("card_number")
             while (cursor.moveToNext()) {
                 people.add(
                     Person(
@@ -67,6 +69,7 @@ class PersonLocalDataSource(
                         feature = cursor.getBlob(feature),
                         palmEnrolled = cursor.getInt(palm) != 0,
                         fingerprintIndex = cursor.getInt(fingerprint),
+                        cardNumber = cursor.getString(card).orEmpty(),
                     ),
                 )
             }
@@ -85,7 +88,8 @@ class PersonLocalDataSource(
                     photo_path TEXT NOT NULL,
                     feature BLOB NOT NULL,
                     palm_enrolled INTEGER NOT NULL DEFAULT 0,
-                    fingerprint_index INTEGER NOT NULL DEFAULT 0
+                    fingerprint_index INTEGER NOT NULL DEFAULT 0,
+                    card_number TEXT NOT NULL DEFAULT ''
                 )
                 """.trimIndent(),
             )
@@ -96,12 +100,15 @@ class PersonLocalDataSource(
                 db.execSQL("ALTER TABLE $TABLE ADD COLUMN palm_enrolled INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE $TABLE ADD COLUMN fingerprint_index INTEGER NOT NULL DEFAULT 0")
             }
+            if (oldVersion < 3) {
+                db.execSQL("ALTER TABLE $TABLE ADD COLUMN card_number TEXT NOT NULL DEFAULT ''")
+            }
         }
     }
 
     private companion object {
         const val NAME = "people.db"
-        const val VERSION = 2
+        const val VERSION = 3
         const val TABLE = "person"
     }
 }

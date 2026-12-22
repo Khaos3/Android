@@ -60,86 +60,171 @@
             android:layout_height="match_parent"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_register_frame"
-            android:orientation="vertical"
-            android:padding="10dp">
+            android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_height="0dp"
+                android:layout_marginBottom="6dp"
+                android:layout_weight="1.35"
+                android:background="@drawable/bg_register_frame"
+                android:orientation="vertical"
+                android:padding="10dp">
 
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:contentDescription="@string/register_face_photo"
-                    android:src="@drawable/ic_register_face" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/register_face_photo"
+                        android:src="@drawable/ic_register_face" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/register_face_photo"
+                        android:textColor="@color/white"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/photoFrame"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_register_photo"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <com.example.detect_demo.ui.widget.BoundImageView
+                        android:id="@+id/photo"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/register_photo"
+                        android:scaleType="centerCrop" />
+
+                    <TextView
+                        android:id="@+id/photoHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:text="@string/register_photo"
+                        android:textColor="@color/hud_subtitle"
+                        android:textSize="14sp" />
+                </FrameLayout>
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/register_face_photo"
+                    android:id="@+id/message"
+                    android:layout_width="match_parent"
+                    android:layout_height="32dp"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textColor="@color/hud_scan"
+                    android:textSize="12sp"
+                    tools:text="正在检测照片" />
+
+                <TextView
+                    android:id="@+id/capture"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_register_action"
+                    android:clickable="true"
+                    android:drawableStart="@drawable/ic_register_camera"
+                    android:drawablePadding="8dp"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="@string/register_take_photo"
                     android:textColor="@color/white"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:textSize="15sp" />
             </LinearLayout>
 
-            <FrameLayout
-                android:id="@+id/photoFrame"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="8dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_register_photo"
-                android:clickable="true"
-                android:focusable="true">
+                android:layout_marginTop="6dp"
+                android:layout_weight="0.85"
+                android:background="@drawable/bg_register_frame"
+                android:orientation="vertical"
+                android:padding="10dp">
 
-                <com.example.detect_demo.ui.widget.BoundImageView
-                    android:id="@+id/photo"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@string/register_photo"
-                    android:scaleType="centerCrop" />
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/register_card_enroll"
+                        android:src="@drawable/ic_register_card" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/register_card_enroll"
+                        android:textColor="@color/white"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/cardGuideFrame"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_register_scan">
+
+                    <ImageView
+                        android:id="@+id/cardGuide"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/register_card_hint"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_register_card_guide" />
+
+                    <TextView
+                        android:id="@+id/cardNumber"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="2"
+                        android:paddingHorizontal="8dp"
+                        android:textColor="@color/hud_success"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="12345678"
+                        tools:visibility="visible" />
+                </FrameLayout>
 
                 <TextView
-                    android:id="@+id/photoHint"
+                    android:id="@+id/cardMessage"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="28dp"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
                     android:gravity="center"
-                    android:text="@string/register_photo"
+                    android:maxLines="2"
+                    android:text="@string/register_card_hint"
                     android:textColor="@color/hud_subtitle"
-                    android:textSize="14sp" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/message"
-                android:layout_width="match_parent"
-                android:layout_height="32dp"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="2"
-                android:textColor="@color/hud_scan"
-                android:textSize="12sp"
-                tools:text="正在检测照片" />
-
-            <TextView
-                android:id="@+id/capture"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_register_action"
-                android:clickable="true"
-                android:drawableStart="@drawable/ic_register_camera"
-                android:drawablePadding="8dp"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingHorizontal="12dp"
-                android:text="@string/register_take_photo"
-                android:textColor="@color/white"
-                android:textSize="15sp" />
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout

@@ -7,17 +7,21 @@ import androidx.lifecycle.viewModelScope
 import com.example.detect_demo.data.model.CameraError
 import com.example.detect_demo.data.model.DetectedFace
 import com.example.detect_demo.data.model.LiveResult
+import com.example.detect_demo.data.model.CardMatch
 import com.example.detect_demo.data.model.FingerprintMatch
 import com.example.detect_demo.data.model.RecognizePreview
 import com.example.detect_demo.data.repository.FingerprintRepository
 import com.example.detect_demo.data.repository.RecognizeRepository
+import com.example.detect_demo.data.repository.WiegandRepository
 import com.example.detect_demo.data.source.PalmSdkDataSource
 import com.example.detect_demo.ui.state.FaceRect
 import com.example.detect_demo.ui.state.MainEvent
 import com.example.detect_demo.ui.state.MainUiState
 import com.example.detect_demo.ui.state.RecognitionPhase
 import com.example.detect_demo.ui.utils.FaceBoxStabilizer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -38,6 +42,7 @@ import kotlinx.coroutines.launch
 class MainViewModel(
     private val repository: RecognizeRepository,
     private val fingerprints: FingerprintRepository,
+    private val wiegand: WiegandRepository,
     private val palmSdk: PalmSdkDataSource,
 ) : ViewModel() {
     private val permissionGranted = MutableStateFlow<Boolean?>(null)
@@ -45,6 +50,9 @@ class MainViewModel(
     private val displayRotation = MutableStateFlow(Surface.ROTATION_0)
     private val palmEpoch = MutableStateFlow(0)
     private val palmAuth = MutableStateFlow(PalmAuthState())
+    private val cardMatch = MutableStateFlow(CardMatch())
+    private var cardJob: Job? = null
+    private var cardHoldJob: Job? = null
     private val eventsFlow = MutableSharedFlow<MainEvent>(
         replay = 0,
         extraBufferCapacity = 1,
@@ -66,12 +74,12 @@ class MainViewModel(
         initialValue = openingState(),
     )
 
-    val uiState: StateFlow<MainUiState> = combine(cameraState, palmAuth) { state, auth ->
+    val uiState: StateFlow<MainUiState> = combine(cameraState, palmAuth, cardMatch) { state, auth, card ->
         state.copy(
             palmAuthOpen = auth.open,
             palmAuthMessage = auth.message,
             palmAuthBusy = auth.busy,
-        )
+        ).withCard(card)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -84,6 +92,33 @@ class MainViewModel(
             if (!status.ready && status.needsAuth) {
                 palmAuth.value = PalmAuthState(open = true, message = status.message)
             }
+        }
+    }
+
+    fun onScreenStarted() {
+        if (cardJob?.isActive == true) return
+        cardMatch.value = CardMatch()
+        cardJob = viewModelScope.launch {
+            wiegand.identify()
+                .catch { cardMatch.value = CardMatch() }
+                .collect { match -> showCard(match) }
+        }
+    }
+
+    fun onScreenStopped() {
+        cardJob?.cancel()
+        cardJob = null
+        cardHoldJob?.cancel()
+        cardHoldJob = null
+        cardMatch.value = CardMatch()
+    }
+
+    private fun showCard(match: CardMatch) {
+        cardMatch.value = match
+        cardHoldJob?.cancel()
+        cardHoldJob = viewModelScope.launch {
+            delay(CARD_HOLD_MS)
+            cardMatch.value = CardMatch()
         }
     }
 
@@ -276,6 +311,23 @@ class MainViewModel(
         )
     }
 
+    private fun MainUiState.withCard(match: CardMatch): MainUiState {
+        if (match.message.isBlank()) return this
+        if (match.matched) {
+            val named = match.name.isNotBlank()
+            return copy(
+                phase = RecognitionPhase.SUCCESS,
+                title = if (named) match.name else "刷卡识别成功",
+                subtitle = if (named) "刷卡识别成功 · 请通行" else match.message,
+            )
+        }
+        return copy(
+            phase = RecognitionPhase.FAILED,
+            title = "刷卡识别未通过",
+            subtitle = match.message,
+        )
+    }
+
     private fun RecognizePreview.palmTitle(): String {
         val name = palmName
         val number = palmNumber
@@ -289,11 +341,15 @@ class MainViewModel(
     private fun RecognitionPhase.prompt(): Pair<String, String> {
         return when (this) {
             RecognitionPhase.OPENING -> "正在打开相机" to "请稍候"
-            RecognitionPhase.ALIGN -> "请看向摄像头" to "面部、手掌或按压指纹"
+            RecognitionPhase.ALIGN -> "请看向摄像头" to "面部、手掌、指纹或刷卡"
             RecognitionPhase.SCANNING -> "正在识别" to "请保持正脸"
             RecognitionPhase.SUCCESS -> "识别成功" to "请通行"
             RecognitionPhase.FAILED -> "识别未通过" to "请正视摄像头后重试"
         }
+    }
+
+    private companion object {
+        const val CARD_HOLD_MS = 2_000L
     }
 
     private data class PalmAuthState(
