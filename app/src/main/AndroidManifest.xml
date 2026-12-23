@@ -28,6 +28,95 @@
             android:name=".ui.activity.UserManagerActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.activity.UserEnrollActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.activity.UserBrowseActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.activity.DepartmentManageActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.EnrollOptionsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.AccessControlActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.AccessSettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.DayPeriodActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.WeekPeriodActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.DoorOpenPeriodActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.UnlockComboActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.AttendanceActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.QuestionnaireActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.CommunicationActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.CommSettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.ServerSettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.WifiSettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.EthernetSettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.IpAddressActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.EmbeddedServerActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemSettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemTimeActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemTimeOptionsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemLanguageActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemDeviceSettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemVolumeActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemPalmActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.SystemInfoActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.DataManageActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.activity.ExportRecordsActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.activity.AdminMenuActivity"
             android:exported="false" />
         <provider

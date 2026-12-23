@@ -3,13 +3,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.detect_demo"
+    namespace = "com.FaceVerifyAP1"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.detect_demo"
+        applicationId = "com.FaceVerifyAP1"
         minSdk = 33
         targetSdk = 37
         versionCode = 2

@@ -32,7 +32,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <com.example.detect_demo.ui.widget.PreviewTextureView
+            <com.FaceVerifyAP1.ui.widget.PreviewTextureView
                 android:id="@+id/palmPreview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

@@ -8,7 +8,7 @@
     android:background="#FF000000"
     tools:context=".ui.activity.MainActivity">
 
-    <com.example.detect_demo.ui.widget.PreviewTextureView
+    <com.FaceVerifyAP1.ui.widget.PreviewTextureView
         android:id="@+id/preview"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -19,7 +19,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <com.example.detect_demo.ui.widget.FaceOverlayView
+    <com.FaceVerifyAP1.ui.widget.FaceOverlayView
         android:id="@+id/faceOverlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -54,7 +54,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
-        <com.example.detect_demo.ui.widget.PromptBannerView
+        <com.FaceVerifyAP1.ui.widget.PromptBannerView
             android:id="@+id/promptBanner"
             android:layout_width="match_parent"
             android:layout_height="78dp"
@@ -105,8 +105,7 @@
                 android:focusable="false"
                 android:padding="15dp"
                 android:src="@drawable/ic_hud_apps"
-                app:tint="@color/hud_align"
-                android:visibility="gone"/>
+                app:tint="@color/hud_align" />
 
             <ImageView
                 android:layout_width="54dp"
@@ -118,8 +117,7 @@
                 android:focusable="false"
                 android:padding="15dp"
                 android:src="@drawable/ic_hud_bell"
-                app:tint="@color/hud_align"
-                android:visibility="gone"/>
+                app:tint="@color/hud_align" />
         </LinearLayout>
     </LinearLayout>
 

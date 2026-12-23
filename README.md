@@ -2,12 +2,12 @@
 
 Kotlin + MVVM。界面用 XML 与 ViewBinding。数据用协程和 Flow：数据层只出冷流，ViewModel 把冷流转成热流给界面。
 
-当前工程是单模块 `:app`，包名 `com.example.detect_demo`，`minSdk 33`。不引入 Jetpack Compose 和 Hilt。依赖通过构造函数传入。
+当前工程是单模块 `:app`，包名 `com.FaceVerifyAP1`，`minSdk 33`。不引入 Jetpack Compose 和 Hilt。依赖通过构造函数传入。
 
 ## 分层
 
 ```
-com.example.detect_demo
+com.FaceVerifyAP1
 ├── ui          Activity、ViewModel、UiState、一次性事件
 ├── domain      有业务规则时才加 UseCase
 └── data

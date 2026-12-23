@@ -103,7 +103,7 @@
                     android:clickable="true"
                     android:focusable="true">
 
-                    <com.example.detect_demo.ui.widget.BoundImageView
+                    <com.FaceVerifyAP1.ui.widget.BoundImageView
                         android:id="@+id/photo"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
