@@ -1,5 +1,6 @@
 package com.FaceVerifyAP1.ui.widget
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -10,6 +11,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.LinearInterpolator
 import com.FaceVerifyAP1.R
 import com.FaceVerifyAP1.ui.state.RecognitionPhase
 
@@ -27,15 +29,27 @@ class PromptBannerView @JvmOverloads constructor(
     private val iconFill = context.getColor(R.color.hud_banner_icon)
     private val bodyPath = Path()
     private val bodyBounds = RectF()
+    private val spinnerBounds = RectF()
     private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.6f * density
-        strokeJoin = Paint.Join.ROUND
+        strokeJoin = Paint.Join.MITER
+        strokeCap = Paint.Cap.BUTT
     }
     private val iconFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = iconFill
+    }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val spinnerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.3f * density
+        strokeCap = Paint.Cap.ROUND
     }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -59,9 +73,22 @@ class PromptBannerView @JvmOverloads constructor(
     private val checkPath = Path()
     private var iconCenterX = 0f
     private var iconRadius = 0f
+    private var innerRadius = 0f
+    private var bodyLeft = 0f
+    private var leftChamfer = 0f
     private var phase = RecognitionPhase.OPENING
     private var title = ""
     private var subtitle = ""
+    private var spinAngle = 0f
+    private val spinAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
+        duration = 1_200L
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener { animator ->
+            spinAngle = animator.animatedValue as Float
+            if (showsSpinner()) invalidate()
+        }
+    }
 
     fun setPrompt(phase: RecognitionPhase, title: String, subtitle: String) {
         val changed = this.phase != phase || this.title != title || this.subtitle != subtitle
@@ -69,7 +96,18 @@ class PromptBannerView @JvmOverloads constructor(
         this.title = title
         this.subtitle = subtitle
         contentDescription = if (subtitle.isEmpty()) title else "$title，$subtitle"
+        syncSpinner()
         if (changed) invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        syncSpinner()
+    }
+
+    override fun onDetachedFromWindow() {
+        spinAnimator.cancel()
+        super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -81,16 +119,23 @@ class PromptBannerView @JvmOverloads constructor(
         if (width == 0 || height == 0) return
         val accent = phaseColor()
         strokePaint.color = accent
+        ringPaint.color = accent
+        spinnerPaint.color = accent
         iconPaint.color = accent
         markPaint.color = accent
         canvas.drawPath(bodyPath, bodyPaint)
         canvas.drawPath(bodyPath, strokePaint)
         val cy = height / 2f
         canvas.drawCircle(iconCenterX, cy, iconRadius, iconFillPaint)
-        canvas.drawCircle(iconCenterX, cy, iconRadius, strokePaint)
-        drawSymbol(canvas, iconCenterX, cy, iconRadius * 0.62f, accent)
-        val textLeft = iconCenterX + iconRadius + 14f * density
-        val textRight = bodyBounds.right - bodyBounds.height() * 0.55f
+        canvas.drawCircle(iconCenterX, cy, iconRadius, ringPaint)
+        canvas.drawCircle(iconCenterX, cy, innerRadius, ringPaint)
+        if (showsSpinner()) {
+            canvas.drawArc(spinnerBounds, spinAngle, 108f, false, spinnerPaint)
+        }
+        drawSymbol(canvas, iconCenterX, cy, iconRadius * 0.42f, accent)
+        val textLeft = (iconCenterX + iconRadius + 10f * density)
+            .coerceAtLeast(bodyLeft + leftChamfer + 8f * density)
+        val textRight = bodyBounds.right - bodyBounds.height() * 0.42f
         val maxWidth = (textRight - textLeft).coerceAtLeast(0f)
         if (subtitle.isEmpty()) {
             val baseline = cy - (titlePaint.descent() + titlePaint.ascent()) / 2f
@@ -106,26 +151,28 @@ class PromptBannerView @JvmOverloads constructor(
 
     private fun rebuildBody(w: Int, h: Int) {
         val stroke = strokePaint.strokeWidth
-        val top = h * 0.14f
-        val bottom = h * 0.86f
-        iconRadius = (bottom - top) / 2f
+        iconRadius = h * 0.33f
+        innerRadius = iconRadius * 0.72f
         iconCenterX = stroke + iconRadius
+        val bodyInset = 2.5f * density
+        val top = bodyInset
+        val bottom = h - bodyInset
+        val bodyHeight = bottom - top
+        leftChamfer = bodyHeight * 0.28f
+        val topStart = iconCenterX + iconRadius * 0.18f
+        bodyLeft = (topStart - leftChamfer).coerceAtLeast(stroke)
         val right = w - stroke
-        bodyBounds.set(iconCenterX - iconRadius, top, right, bottom)
-        val tip = (bottom - top) * 0.46f
-        val mid = (top + bottom) / 2f
+        val rightChamfer = bodyHeight * 0.30f
+        bodyBounds.set(bodyLeft, top, right, bottom)
         bodyPath.rewind()
-        bodyPath.moveTo(iconCenterX, top)
-        bodyPath.lineTo(right - tip, top)
-        bodyPath.lineTo(right, mid)
-        bodyPath.lineTo(right - tip, bottom)
-        bodyPath.lineTo(iconCenterX, bottom)
-        bodyPath.arcTo(
-            RectF(iconCenterX - iconRadius, top, iconCenterX + iconRadius, bottom),
-            90f,
-            180f,
-            false,
-        )
+        bodyPath.moveTo(bodyLeft + leftChamfer, top)
+        bodyPath.lineTo(right - rightChamfer, top)
+        bodyPath.lineTo(right, top + rightChamfer)
+        bodyPath.lineTo(right, bottom - rightChamfer)
+        bodyPath.lineTo(right - rightChamfer, bottom)
+        bodyPath.lineTo(bodyLeft + leftChamfer, bottom)
+        bodyPath.lineTo(bodyLeft, bottom - leftChamfer)
+        bodyPath.lineTo(bodyLeft, top + leftChamfer)
         bodyPath.close()
         bodyPaint.shader = LinearGradient(
             bodyBounds.left,
@@ -135,6 +182,12 @@ class PromptBannerView @JvmOverloads constructor(
             bannerStart,
             bannerEnd,
             Shader.TileMode.CLAMP,
+        )
+        spinnerBounds.set(
+            iconCenterX - innerRadius,
+            h / 2f - innerRadius,
+            iconCenterX + innerRadius,
+            h / 2f + innerRadius,
         )
     }
 
@@ -154,9 +207,8 @@ class PromptBannerView @JvmOverloads constructor(
                 canvas.drawText("!", cx, y, markPaint)
             }
             else -> {
-                canvas.drawCircle(cx, cy, radius * 0.62f, iconPaint)
                 iconPaint.style = Paint.Style.FILL
-                canvas.drawCircle(cx, cy, radius * 0.18f, iconPaint)
+                canvas.drawCircle(cx, cy, radius * 0.26f, iconPaint)
                 iconPaint.style = Paint.Style.STROKE
             }
         }
@@ -176,6 +228,21 @@ class PromptBannerView @JvmOverloads constructor(
         if (measured > maxWidth) paint.textSize = original * maxWidth / measured
         canvas.drawText(text, x, y, paint)
         paint.textSize = original
+    }
+
+    private fun showsSpinner(): Boolean {
+        return phase == RecognitionPhase.OPENING ||
+            phase == RecognitionPhase.ALIGN ||
+            phase == RecognitionPhase.SCANNING
+    }
+
+    private fun syncSpinner() {
+        if (!isAttachedToWindow) return
+        if (showsSpinner()) {
+            if (!spinAnimator.isStarted) spinAnimator.start()
+        } else if (spinAnimator.isStarted) {
+            spinAnimator.cancel()
+        }
     }
 
     private fun phaseColor(): Int {

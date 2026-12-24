@@ -52,8 +52,14 @@ class AttendanceActivity : AppCompatActivity() {
         binding.header.title.setText(if (showRecords) R.string.attend_records else R.string.menu_attendance)
         binding.rulesPanel.visibility = if (showRecords) View.GONE else View.VISIBLE
         binding.recordsPanel.visibility = if (showRecords) View.VISIBLE else View.GONE
-        binding.tabRules.background = if (showRecords) null else ContextCompat.getDrawable(this, R.drawable.bg_ui_tab_active)
-        binding.tabRecords.background = if (showRecords) ContextCompat.getDrawable(this, R.drawable.bg_ui_tab_active) else null
+        binding.tabRules.background = ContextCompat.getDrawable(
+            this,
+            if (showRecords) R.drawable.bg_ui_tab_clip else R.drawable.bg_ui_tab_active,
+        )
+        binding.tabRecords.background = ContextCompat.getDrawable(
+            this,
+            if (showRecords) R.drawable.bg_ui_tab_active else R.drawable.bg_ui_tab_clip,
+        )
         binding.tabRules.setTextColor(ContextCompat.getColor(this, if (showRecords) R.color.ui_tab_idle else R.color.white))
         binding.tabRecords.setTextColor(ContextCompat.getColor(this, if (showRecords) R.color.white else R.color.ui_tab_idle))
         binding.tabRules.setTypeface(null, if (showRecords) Typeface.NORMAL else Typeface.BOLD)

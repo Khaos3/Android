@@ -72,7 +72,10 @@ class SystemSettingsActivity : AppCompatActivity() {
     }
 
     private fun bindTab(tab: TextView, selected: Boolean) {
-        tab.background = if (selected) ContextCompat.getDrawable(this, R.drawable.bg_ui_tab_active) else null
+        tab.background = ContextCompat.getDrawable(
+            this,
+            if (selected) R.drawable.bg_ui_tab_active else R.drawable.bg_ui_tab_clip,
+        )
         tab.setTextColor(ContextCompat.getColor(this, if (selected) R.color.white else R.color.ui_tab_idle))
         tab.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
     }

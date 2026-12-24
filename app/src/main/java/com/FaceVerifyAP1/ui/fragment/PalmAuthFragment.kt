@@ -10,7 +10,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.FaceVerifyAP1.databinding.FragmentPalmAuthBinding
-import com.FaceVerifyAP1.ui.activity.RegisterActivity
+import com.FaceVerifyAP1.ui.activity.UserEnrollActivity
 import com.FaceVerifyAP1.ui.viewmodel.MainViewModel
 import com.FaceVerifyAP1.ui.viewmodel.RegisterViewModel
 import kotlinx.coroutines.flow.Flow
@@ -33,7 +33,7 @@ class PalmAuthFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val viewBinding = binding ?: return
-        val register = requireActivity() is RegisterActivity
+        val register = requireActivity() is UserEnrollActivity
         val state: Flow<AuthView>
         if (register) {
             val viewModel = ViewModelProvider(requireActivity())[RegisterViewModel::class.java]

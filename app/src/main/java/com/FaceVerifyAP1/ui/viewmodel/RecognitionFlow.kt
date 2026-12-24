@@ -63,7 +63,7 @@ class RecognitionFlow {
     }
 
     private companion object {
-        const val MIN_SCAN_MS = 1_800L
+        const val MIN_SCAN_MS = 1_000L
         const val HOLD_MS = 2_000L
         const val LOST_FACE_MS = 400L
     }

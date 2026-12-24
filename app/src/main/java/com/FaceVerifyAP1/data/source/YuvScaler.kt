@@ -3,14 +3,15 @@ package com.FaceVerifyAP1.data.source
 import com.FaceVerifyAP1.data.model.YuvFrame
 
 object YuvScaler {
-    fun scale(frame: YuvFrame, width: Int, height: Int): YuvFrame? {
+    fun scale(frame: YuvFrame, width: Int, height: Int, dest: ByteArray? = null): YuvFrame? {
         if (width <= 0 || height <= 0 || width % 2 != 0 || height % 2 != 0) return null
         if (frame.width <= 0 || frame.height <= 0) return null
         if (frame.width == width && frame.height == height) return frame
         val srcYSize = frame.width * frame.height
         if (frame.data.size < srcYSize + srcYSize / 2) return null
         val dstYSize = width * height
-        val out = ByteArray(dstYSize + dstYSize / 2)
+        val needed = dstYSize + dstYSize / 2
+        val out = if (dest != null && dest.size >= needed) dest else ByteArray(needed)
         scalePlane(frame.data, 0, frame.width, frame.height, out, 0, width, height)
         if (frame.format == 0) {
             val srcChromaWidth = frame.width / 2

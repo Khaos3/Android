@@ -21,10 +21,6 @@
             android:name=".ui.activity.PersonListActivity"
             android:exported="false" />
         <activity
-            android:name=".ui.activity.RegisterActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
             android:name=".ui.activity.UserManagerActivity"
             android:exported="false" />
         <activity

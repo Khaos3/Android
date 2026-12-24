@@ -59,7 +59,7 @@ class PersonListActivity : AppCompatActivity() {
 
     private fun onEvent(event: PersonListEvent) {
         when (event) {
-            PersonListEvent.OpenRegister -> startActivity(Intent(this, RegisterActivity::class.java))
+            PersonListEvent.OpenRegister -> startActivity(Intent(this, UserEnrollActivity::class.java))
         }
     }
 

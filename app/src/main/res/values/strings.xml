@@ -1,8 +1,9 @@
 <resources>
-    <string name="app_name">detect_demo</string>
+    <string name="app_name">AP1</string>
     <string name="camera_preview">彩色相机预览</string>
     <string name="palm_preview">红外相机预览</string>
     <string name="palm_register_enroll">录入</string>
+    <string name="register_enrolled_again">已录入，点击再次录入</string>
     <string name="palm_register_cancel">取消</string>
     <string name="palm_auth_title">掌静脉授权</string>
     <string name="palm_auth_hint">授权码</string>
@@ -14,6 +15,7 @@
     <string name="register_photo">照片</string>
     <string name="register_face_photo">人脸照片</string>
     <string name="register_take_photo">点击拍照</string>
+    <string name="register_photo_ready">照片符合，可拍照</string>
     <string name="register_name">名字</string>
     <string name="register_number">编号</string>
     <string name="register_name_label">姓名：</string>

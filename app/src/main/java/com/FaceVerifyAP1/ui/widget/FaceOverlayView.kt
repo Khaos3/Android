@@ -12,6 +12,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.View
 import com.FaceVerifyAP1.R
@@ -39,6 +40,15 @@ class FaceOverlayView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeWidth = 1.4f * density
     }
+    private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.15f * density
+    }
+    private val pulseGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.6f * density
+    }
+    private val pulseOval = RectF()
     private val trailMatrix = Matrix()
     private val trailShader = LinearGradient(
         0f,
@@ -63,8 +73,26 @@ class FaceOverlayView @JvmOverloads constructor(
     private val scanDirty = Rect()
     private var phase = RecognitionPhase.OPENING
     private var scanProgress = 0f
+    private var frameInset = 0f
+    private var pulseProgress = 0f
     private var scanDirtyTop = Int.MIN_VALUE
     private var scanDirtyBottom = Int.MIN_VALUE
+    private val insetAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 320L
+        interpolator = DecelerateInterpolator()
+        addUpdateListener { animator ->
+            frameInset = animator.animatedValue as Float
+            invalidate()
+        }
+    }
+    private val pulseAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 900L
+        interpolator = LinearInterpolator()
+        addUpdateListener { animator ->
+            pulseProgress = animator.animatedValue as Float
+            if (phase == RecognitionPhase.SUCCESS) invalidate()
+        }
+    }
     private val scanAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1_800L
         repeatCount = ValueAnimator.INFINITE
@@ -79,22 +107,28 @@ class FaceOverlayView @JvmOverloads constructor(
         if (this.phase == phase) return
         this.phase = phase
         syncScan()
+        syncInset()
+        syncPulse()
         invalidate()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         syncScan()
+        syncInset()
+        syncPulse()
     }
 
     override fun onDetachedFromWindow() {
         scanAnimator.cancel()
+        insetAnimator.cancel()
+        pulseAnimator.cancel()
         super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
         if (width == 0 || height == 0) return
-        val frame = viewfinder()
+        val frame = currentFrame()
         val color = phaseColor()
         cornerPaint.color = color
         when (phase) {
@@ -102,7 +136,11 @@ class FaceOverlayView @JvmOverloads constructor(
                 drawCorners(canvas, frame)
                 drawScan(canvas, frame, color)
             }
-            RecognitionPhase.SUCCESS, RecognitionPhase.FAILED -> drawCorners(canvas, frame)
+            RecognitionPhase.SUCCESS -> {
+                drawSuccessPulse(canvas, frame)
+                drawCorners(canvas, frame)
+            }
+            RecognitionPhase.FAILED -> drawCorners(canvas, frame)
             RecognitionPhase.OPENING, RecognitionPhase.ALIGN -> {
                 drawGuide(canvas, frame, color)
                 drawCorners(canvas, frame)
@@ -111,12 +149,18 @@ class FaceOverlayView @JvmOverloads constructor(
     }
 
     private fun viewfinder(): RectF {
-        val margin = width * 0.13f
-        val top = height * 0.07f
-        val preferredBottom = height * 0.57f
+        val margin = width * 0.1875f
+        val top = height * 0.119f
+        val preferredBottom = height * 0.566f
         val aboveHud = height - 196f * density
         val bottom = min(preferredBottom, aboveHud)
         return RectF(margin, top, width - margin, max(top + 160f * density, bottom))
+    }
+
+    private fun currentFrame(): RectF {
+        val base = viewfinder()
+        val inset = width * 0.0225f * frameInset
+        return RectF(base.left + inset, base.top + inset, base.right - inset, base.bottom - inset)
     }
 
     private fun drawGuide(canvas: Canvas, frame: RectF, color: Int) {
@@ -131,9 +175,39 @@ class FaceOverlayView @JvmOverloads constructor(
         canvas.drawOval(oval, guidePaint)
     }
 
+    private fun drawSuccessPulse(canvas: Canvas, frame: RectF) {
+        if (pulseProgress >= 1f) return
+        val saved = canvas.save()
+        canvas.clipRect(frame)
+        val maxWidth = frame.width() * 0.96f
+        val maxHeight = frame.height() * 0.95f
+        val rings = 3
+        val stagger = 0.20f
+        val span = 0.60f
+        for (index in 0 until rings) {
+            val local = (pulseProgress - index * stagger) / span
+            if (local < 0f || local > 1f) continue
+            val scale = 0.84f + 0.16f * local
+            val alpha = ((1f - local) * 230f).toInt().coerceIn(0, 230)
+            val halfW = maxWidth * scale / 2f
+            val halfH = maxHeight * scale / 2f
+            pulseOval.set(
+                frame.centerX() - halfW,
+                frame.centerY() - halfH,
+                frame.centerX() + halfW,
+                frame.centerY() + halfH,
+            )
+            pulseGlowPaint.color = withAlpha(colorSuccess, (alpha * 0.38f).toInt())
+            canvas.drawOval(pulseOval, pulseGlowPaint)
+            pulsePaint.color = withAlpha(colorSuccess, alpha)
+            canvas.drawOval(pulseOval, pulsePaint)
+        }
+        canvas.restoreToCount(saved)
+    }
+
     private fun drawCorners(canvas: Canvas, rect: RectF) {
-        val arm = min(min(rect.width(), rect.height()) * 0.16f, 46f * density)
-        val cut = min(12f * density, arm / 2f)
+        val arm = min(rect.width(), rect.height()) * 0.13f
+        val cut = min(rect.width() * 0.030f, arm / 2f)
         if (cut <= 0f) return
         cornerPath.rewind()
         cornerPath.moveTo(rect.left, rect.top + arm)
@@ -190,7 +264,7 @@ class FaceOverlayView @JvmOverloads constructor(
 
     private fun invalidateScan() {
         if (width == 0 || height == 0) return
-        val frame = viewfinder()
+        val frame = currentFrame()
         val left = frame.left + frame.width() * 0.1f
         val right = frame.right - frame.width() * 0.1f
         val top = frame.top + frame.height() * 0.08f
@@ -234,6 +308,38 @@ class FaceOverlayView @JvmOverloads constructor(
             scanDirtyTop = Int.MIN_VALUE
             scanDirtyBottom = Int.MIN_VALUE
         }
+    }
+
+    private fun syncPulse() {
+        if (!isAttachedToWindow) return
+        if (phase == RecognitionPhase.SUCCESS) {
+            if (!pulseAnimator.isStarted && pulseProgress < 1f) {
+                pulseAnimator.start()
+            }
+        } else {
+            if (pulseAnimator.isStarted) pulseAnimator.cancel()
+            pulseProgress = 0f
+        }
+    }
+
+    private fun syncInset() {
+        val target = if (
+            phase == RecognitionPhase.SCANNING ||
+            phase == RecognitionPhase.SUCCESS ||
+            phase == RecognitionPhase.FAILED
+        ) {
+            1f
+        } else {
+            0f
+        }
+        if (!isAttachedToWindow) {
+            frameInset = target
+            return
+        }
+        if (insetAnimator.isStarted) insetAnimator.cancel()
+        if (frameInset == target) return
+        insetAnimator.setFloatValues(frameInset, target)
+        insetAnimator.start()
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int {

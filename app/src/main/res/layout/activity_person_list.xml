@@ -19,8 +19,11 @@
             android:id="@+id/back"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_ui_back_ripple"
+            android:clickable="true"
+            android:clipToOutline="true"
             android:contentDescription="@string/menu_back"
+            android:focusable="true"
             android:padding="12dp"
             android:src="@drawable/ic_menu_back" />
 

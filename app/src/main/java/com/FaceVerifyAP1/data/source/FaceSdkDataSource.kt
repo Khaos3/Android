@@ -1,7 +1,6 @@
 package com.FaceVerifyAP1.data.source
 
 import android.content.Context
-import android.util.Log
 import com.FaceVerifyAP1.data.model.DetectedFace
 import com.FaceVerifyAP1.data.model.FaceMatch
 import com.FaceVerifyAP1.data.model.LiveResult
@@ -24,10 +23,14 @@ class FaceSdkDataSource(
     private val colorScratch = FrameScratch()
     private val irScratch = FrameScratch()
     private var featureSize = 0
+    private var featureBuffer = ByteArray(0)
     private var listHandle = 0
     private val enrolled = mutableListOf<Person>()
     private val listed = mutableListOf<Person>()
     private var enrolledGeneration = -1L
+    private var warmed = false
+    private var liveWarmed = false
+    private val compareScores = ByteArray(MAX_ENROLLED)
 
     fun open(): Int = synchronized(gate) {
         if (openCount > 0) {
@@ -53,7 +56,47 @@ class FaceSdkDataSource(
             }
             IdFaceSdk.Uninit()
             featureSize = 0
+            featureBuffer = ByteArray(0)
+            warmed = false
+            liveWarmed = false
         }
+    }
+
+    fun warmup() = synchronized(gate) {
+        if (openCount == 0 || warmed) return
+        warmed = true
+        cachedFeatureSize()
+        warmupFeatureLocked()
+        warmupCompareLocked()
+    }
+
+    fun warmupLiveDetect(): Boolean = synchronized(gate) {
+        if (openCount == 0 || liveWarmed) return liveWarmed
+        if (colorScratch.rgb.isEmpty() || irScratch.rgb.isEmpty()) return false
+        if (colorScratch.width <= 0 || colorScratch.height <= 0) return false
+        if (colorScratch.width != irScratch.width || colorScratch.height != irScratch.height) return false
+        liveWarmed = true
+        val scores = intArrayOf(0, 0)
+        if (colorScratch.detected && irScratch.detected) {
+            IdFaceSdk.LiveDetect(
+                colorScratch.width,
+                colorScratch.height,
+                colorScratch.rgb,
+                colorScratch.result,
+                irScratch.rgb,
+                irScratch.result,
+                scores,
+            )
+        } else {
+            IdFaceSdk.LiveDetectImg(
+                colorScratch.width,
+                colorScratch.height,
+                colorScratch.rgb,
+                irScratch.rgb,
+                scores,
+            )
+        }
+        true
     }
 
     fun detect(frame: YuvFrame, rotate: Int, mirror: Boolean, color: Boolean): DetectedFace? = synchronized(gate) {
@@ -127,17 +170,16 @@ class FaceSdkDataSource(
         if (openCount == 0 || !colorScratch.detected) return null
         val size = cachedFeatureSize()
         if (size <= 0) return null
-        val buffer = ByteArray(size)
+        if (featureBuffer.size != size) featureBuffer = ByteArray(size)
         val code = IdFaceSdk.FeatureGet(
             colorScratch.rgb,
             colorScratch.width,
             colorScratch.height,
             colorScratch.result,
-            buffer,
+            featureBuffer,
         )
         if (code != 0) return null
-        Log.e(TAG, "提取到特征 size=${buffer.size} data=${buffer.contentToString()}")
-        buffer
+        featureBuffer.copyOf()
     }
 
     fun assessPhoto(path: String): PhotoFeature = synchronized(gate) {
@@ -159,7 +201,6 @@ class FaceSdkDataSource(
         if (IdFaceSdk.FeatureGet(photo.rgb, photo.width, photo.height, photo.face, buffer) != 0) {
             return PhotoFeature.Invalid
         }
-        Log.e(TAG, "提取到特征 size=${buffer.size} data=${buffer.contentToString()}")
         PhotoFeature.Ready(buffer)
     }
 
@@ -217,14 +258,13 @@ class FaceSdkDataSource(
 
     fun match(feature: ByteArray): FaceMatch? = synchronized(gate) {
         if (listHandle == 0 || listed.isEmpty()) return null
-        val scores = ByteArray(listed.size)
-        val count = IdFaceSdk.ListCompare(listHandle, feature, 0, 0, scores)
+        val count = IdFaceSdk.ListCompare(listHandle, feature, 0, listed.size, compareScores)
         if (count <= 0) return null
         var best = -1
         var bestScore = 0
         val limit = minOf(count, listed.size)
         for (index in 0 until limit) {
-            val score = scores[index].toInt() and 0xFF
+            val score = compareScores[index].toInt() and 0xFF
             if (score > bestScore) {
                 bestScore = score
                 best = index
@@ -257,6 +297,28 @@ class FaceSdkDataSource(
         return featureSize
     }
 
+    private fun warmupFeatureLocked() {
+        val path = enrolled.firstOrNull()?.photoPath.orEmpty()
+        if (path.isBlank()) return
+        val width = IntArray(1)
+        val height = IntArray(1)
+        if (IdFaceSdk.ReadImageFile(path, null, 0, width, height, 24) != 0) return
+        if (width[0] <= 0 || height[0] <= 0) return
+        val rgb = ByteArray(width[0] * height[0] * 3)
+        if (IdFaceSdk.ReadImageFile(path, rgb, rgb.size, width, height, 24) != 0) return
+        val face = FACE_DETECT_RESULT()
+        if (IdFaceSdk.DetectFace(rgb, width[0], height[0], face) != 1) return
+        val size = cachedFeatureSize()
+        if (size <= 0) return
+        if (featureBuffer.size != size) featureBuffer = ByteArray(size)
+        IdFaceSdk.FeatureGet(rgb, width[0], height[0], face, featureBuffer)
+    }
+
+    private fun warmupCompareLocked() {
+        if (listHandle == 0 || listed.isEmpty()) return
+        IdFaceSdk.ListCompare(listHandle, listed[0].feature, 0, listed.size, compareScores)
+    }
+
     private sealed class PreparedPhoto {
         class Face(
             val rgb: ByteArray,
@@ -277,7 +339,6 @@ class FaceSdkDataSource(
     }
 
     private companion object {
-        const val TAG = "FaceFeature"
         const val LIVE_THRESHOLD = 50
         const val MATCH_THRESHOLD = 60
         const val EYE_OPEN_MIN = 20

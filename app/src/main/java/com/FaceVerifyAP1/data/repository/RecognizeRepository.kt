@@ -3,6 +3,7 @@ package com.FaceVerifyAP1.data.repository
 import android.graphics.SurfaceTexture
 import android.os.Process
 import com.cyanovai.libpva.model.PvaStatus
+import com.FaceVerifyAP1.data.model.CameraError
 import com.FaceVerifyAP1.data.model.CameraOrientation
 import com.FaceVerifyAP1.data.model.CameraSession
 import com.FaceVerifyAP1.data.model.CameraUpdate
@@ -18,6 +19,7 @@ import com.FaceVerifyAP1.data.source.PalmSdkDataSource
 import com.FaceVerifyAP1.data.source.YuvScaler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -37,13 +39,24 @@ class RecognizeRepository(
         val irFrames = Channel<YuvFrame>(Channel.CONFLATED)
         val upstream = launch {
             try {
-                camera.observe(preview).collect { update ->
+                camera.observe(preview).catch {
+                    slot.session = slot.session.copy(
+                        rgbOpened = false,
+                        irOpened = false,
+                        error = CameraError.RGB_OPEN_FAILED,
+                    )
+                    send(slot.snapshot(FacePreview(session = slot.session, sdkCode = slot.sdkCode)))
+                }.collect { update ->
                     when (update) {
                         is CameraUpdate.SessionChanged -> {
                             slot.session = update.session
                             if (update.session.rgbOpened && slot.sdkCode == null) {
-                                slot.sdkCode = faceSdk.open()
-                                if (slot.sdkCode == 0) faceSdk.setEnrolled(people.roster())
+                                val code = faceSdk.open()
+                                if (code == 0) {
+                                    faceSdk.setEnrolled(people.roster())
+                                    faceSdk.warmup()
+                                }
+                                slot.sdkCode = code
                             }
                             send(slot.snapshot(FacePreview(session = slot.session, sdkCode = slot.sdkCode)))
                         }
@@ -114,6 +127,11 @@ class RecognizeRepository(
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
             var lastFaceAt = 0L
+            var lastCompareAt = 0L
+            var heldFeature: ByteArray? = null
+            var heldMatch: FaceMatch? = null
+            var liveWarmed = false
+            var scaledIr = ByteArray(0)
             for (frame in rgbFrames) {
                 val now = System.currentTimeMillis()
                 if (now - lastFaceAt < DETECT_INTERVAL_MS) continue
@@ -134,31 +152,55 @@ class RecognizeRepository(
                 val live: LiveResult?
                 val feature: ByteArray?
                 val match: FaceMatch?
+                val needIr = face != null || !liveWarmed
+                val irFrame = slot.irFrame
+                val faceIr = if (needIr && irFrame != null) {
+                    val scaled = YuvScaler.scale(irFrame, frame.width, frame.height, scaledIr)
+                    if (scaled != null && scaled.data !== irFrame.data) scaledIr = scaled.data
+                    scaled
+                } else {
+                    null
+                }
+                if (faceIr == null) {
+                    faceSdk.clearIr()
+                } else {
+                    faceSdk.detect(
+                        frame = faceIr,
+                        rotate = CameraOrientation.degrees(
+                            displayRotation.value,
+                            session.irSensorOrientation,
+                            session.irLensFacing,
+                        ),
+                        mirror = CameraOrientation.mirror(session.irLensFacing),
+                        color = false,
+                    )
+                }
+                if (!liveWarmed && faceIr != null) {
+                    liveWarmed = faceSdk.warmupLiveDetect()
+                }
                 if (face == null) {
                     faceSdk.clearIr()
                     live = faceSdk.live()
+                    heldFeature = null
+                    heldMatch = null
                     feature = null
                     match = null
                 } else {
-                    val irFrame = slot.irFrame
-                    val faceIr = irFrame?.let { YuvScaler.scale(it, frame.width, frame.height) }
-                    if (faceIr == null) {
-                        faceSdk.clearIr()
-                    } else {
-                        faceSdk.detect(
-                            frame = faceIr,
-                            rotate = CameraOrientation.degrees(
-                                displayRotation.value,
-                                session.irSensorOrientation,
-                                session.irLensFacing,
-                            ),
-                            mirror = CameraOrientation.mirror(session.irLensFacing),
-                            color = false,
-                        )
-                    }
                     live = faceSdk.live()
-                    feature = if (live.verdict == LiveVerdict.LIVE) faceSdk.feature() else null
-                    match = if (feature == null) null else faceSdk.match(feature)
+                    if (live.verdict == LiveVerdict.LIVE) {
+                        if (heldFeature == null || now - lastCompareAt >= COMPARE_INTERVAL_MS) {
+                            lastCompareAt = now
+                            heldFeature = faceSdk.feature()
+                            heldMatch = heldFeature?.let(faceSdk::match)
+                        }
+                        feature = heldFeature
+                        match = heldMatch
+                    } else {
+                        heldFeature = null
+                        heldMatch = null
+                        feature = null
+                        match = null
+                    }
                 }
                 val facePreview = FacePreview(
                     session = slot.session,
@@ -247,6 +289,7 @@ class RecognizeRepository(
     private companion object {
         const val PALM_HOLD_MS = 2_000L
         const val DETECT_INTERVAL_MS = 100L
+        const val COMPARE_INTERVAL_MS = 300L
         const val NO_PALM_HINT = "请将一只手掌放在画面中央"
     }
 }

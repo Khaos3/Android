@@ -125,6 +125,8 @@ class PalmCameraLocalDataSource(
             publish { it.copy(error = CameraError.IR_OPEN_FAILED) }
         } catch (_: CameraAccessException) {
             publish { it.copy(error = CameraError.IR_OPEN_FAILED) }
+        } catch (_: IllegalArgumentException) {
+            publish { it.copy(error = CameraError.IR_OPEN_FAILED) }
         }
 
         awaitClose {
@@ -403,7 +405,11 @@ class PalmCameraLocalDataSource(
                 }
             }
         }
-        manager.openCamera(cameraId, callback, handler)
+        try {
+            manager.openCamera(cameraId, callback, handler)
+        } catch (_: Exception) {
+            onFailed()
+        }
     }
 
     private fun startSession(

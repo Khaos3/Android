@@ -81,7 +81,9 @@ class CameraLocalDataSource(
                 val rgbId = cameraIds[0]
                 val irId = cameraIds.getOrNull(1)
                 val rgbSetup = setupCamera(manager, rgbId)
-                val irSetup = irId?.let { setupCamera(manager, it, palmAnalysis = true) }
+                val irSetup = irId?.let { id ->
+                    runCatching { setupCamera(manager, id, palmAnalysis = true) }.getOrNull()
+                }
                 previewTexture.setDefaultBufferSize(rgbSetup.previewSize.width, rgbSetup.previewSize.height)
                 val previewSurface = Surface(previewTexture)
                 holder.previewSurface = previewSurface
@@ -96,7 +98,11 @@ class CameraLocalDataSource(
                         lensFacing = rgbSetup.lensFacing,
                         irSensorOrientation = irSetup?.sensorOrientation ?: 0,
                         irLensFacing = irSetup?.lensFacing ?: 0,
-                        error = if (irId == null) CameraError.NO_IR else null,
+                        error = when {
+                            irId == null -> CameraError.NO_IR
+                            irSetup == null -> CameraError.IR_OPEN_FAILED
+                            else -> null
+                        },
                     )
                 }
                 openCamera(manager, rgbId, handler, closed, onOpened = { device ->
@@ -151,6 +157,8 @@ class CameraLocalDataSource(
         } catch (_: SecurityException) {
             publish { it.copy(error = CameraError.RGB_OPEN_FAILED) }
         } catch (_: CameraAccessException) {
+            publish { it.copy(error = CameraError.RGB_OPEN_FAILED) }
+        } catch (_: IllegalArgumentException) {
             publish { it.copy(error = CameraError.RGB_OPEN_FAILED) }
         }
 
@@ -403,7 +411,11 @@ class CameraLocalDataSource(
                 }
             }
         }
-        manager.openCamera(cameraId, callback, handler)
+        try {
+            manager.openCamera(cameraId, callback, handler)
+        } catch (_: Exception) {
+            onFailed()
+        }
     }
 
     private fun startSession(
@@ -640,8 +652,15 @@ class CameraLocalDataSource(
 
     private fun chooseAnalysisSize(map: android.hardware.camera2.params.StreamConfigurationMap): Size {
         val choices = map.getOutputSizes(ImageFormat.YUV_420_888) ?: return Size(MAX_DATA_WIDTH, MAX_DATA_HEIGHT)
-        return choices.firstOrNull { it.width == MAX_DATA_WIDTH && it.height == MAX_DATA_HEIGHT }
-            ?: choices.minBy { it.width.toLong() * it.height }
+        val matched = choices.firstOrNull {
+            (it.width == MAX_DATA_WIDTH && it.height == MAX_DATA_HEIGHT) ||
+                (it.width == MAX_DATA_HEIGHT && it.height == MAX_DATA_WIDTH)
+        }
+        if (matched != null) return matched
+        val target = MAX_DATA_WIDTH.toLong() * MAX_DATA_HEIGHT
+        return choices.minBy { size ->
+            kotlin.math.abs(size.width.toLong() * size.height - target)
+        }
     }
 
     private fun choosePalmAnalysisSize(map: android.hardware.camera2.params.StreamConfigurationMap): Size {
@@ -679,8 +698,8 @@ class CameraLocalDataSource(
     private companion object {
         const val MAX_PREVIEW_WIDTH = 1920
         const val MAX_PREVIEW_HEIGHT = 1080
-        const val MAX_DATA_WIDTH = 480
-        const val MAX_DATA_HEIGHT = 640
+        const val MAX_DATA_WIDTH = 640
+        const val MAX_DATA_HEIGHT = 480
         const val MAX_IR_PALM_WIDTH = 1280
         const val MAX_IR_PALM_HEIGHT = 720
         const val MAX_CAMERA_TRY = 3

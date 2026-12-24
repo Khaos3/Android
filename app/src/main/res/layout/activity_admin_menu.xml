@@ -19,8 +19,11 @@
             android:id="@+id/back"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_ui_back_ripple"
+            android:clickable="true"
+            android:clipToOutline="true"
             android:contentDescription="@string/menu_back"
+            android:focusable="true"
             android:padding="12dp"
             android:src="@drawable/ic_menu_back" />
 
@@ -58,10 +61,12 @@
                 android:id="@+id/User_manger"
                 android:layout_width="match_parent"
                 android:layout_height="156dp"
+                android:background="@drawable/bg_menu_card_clip"
                 android:clickable="true"
+                android:clipToOutline="true"
                 android:contentDescription="@string/menu_users"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground">
+                android:foreground="@drawable/bg_menu_card_ripple">
 
                 <ImageView
                     android:id="@+id/userManagerGif"
@@ -84,10 +89,12 @@
                     android:layout_height="match_parent"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
+                    android:background="@drawable/bg_menu_card_clip"
                     android:clickable="true"
+                    android:clipToOutline="true"
                     android:contentDescription="@string/menu_access"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/bg_menu_card_ripple"
                     android:scaleType="fitXY" />
 
                 <ImageView
@@ -96,10 +103,12 @@
                     android:layout_height="match_parent"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
+                    android:background="@drawable/bg_menu_card_clip"
                     android:clickable="true"
+                    android:clipToOutline="true"
                     android:contentDescription="@string/menu_attendance"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/bg_menu_card_ripple"
                     android:scaleType="fitXY" />
             </LinearLayout>
 
@@ -108,6 +117,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:background="@drawable/bg_menu_list"
+                android:clipToOutline="true"
                 android:orientation="vertical"
                 android:paddingVertical="4dp">
 
@@ -117,7 +127,7 @@
                     android:layout_height="56dp"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/bg_menu_item_ripple"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp">
@@ -157,7 +167,7 @@
                     android:layout_height="56dp"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/bg_menu_item_ripple"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp">
@@ -197,7 +207,7 @@
                     android:layout_height="56dp"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/bg_menu_item_ripple"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp">
@@ -237,7 +247,7 @@
                     android:layout_height="56dp"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/bg_menu_item_ripple"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp">
@@ -277,7 +287,7 @@
                     android:layout_height="56dp"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/bg_menu_item_ripple"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp">
